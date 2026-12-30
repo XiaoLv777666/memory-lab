@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记忆实验室 · 把遗忘曲线变成你的复习计划</title>
+<meta name="description" content="记忆实验室：拖一拖、点一点，看懂遗忘曲线与间隔复习；再用间隔重复卡片和抽背把知识真正记住。单文件离线网页应用。">
+<meta name="theme-color" content="#f2ecdf">
+<style>
+/* ============================== 基础变量 ============================== */
+:root {
+  --paper: #f2ecdf;
+  --paper-2: #faf6ec;
+  --paper-3: #e9e1cf;
+  --ink: #1f1b15;
+  --ink-2: #4f473b;
+  --ink-3: #7a7060;
+  --rule: rgba(31, 27, 21, .15);
+  --rule-strong: rgba(31, 27, 21, .34);
+  --red: #c8452a;
+  --red-ink: #9f3320;
+  --red-soft: rgba(200, 69, 42, .11);
+  --blue: #2b5a70;
+  --blue-soft: rgba(43, 90, 112, .11);
+  --green: #4c6a2f;
+  --green-soft: rgba(76, 106, 47, .13);
+  --ochre: #9a6a16;
+  --ochre-soft: rgba(154, 106, 22, .13);
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", serif;
+  --font-body: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+  --shadow-print: 5px 5px 0 rgba(31, 27, 21, .10);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(31, 27, 21, .05) 1px, transparent 1.3px),
+    linear-gradient(90deg, transparent 49.6%, rgba(31, 27, 21, .035) 50%, transparent 50.4%);
+  background-size: 22px 22px, 88px 88px;
+}
+
+::selection { background: var(--red); color: #fff8ee; }
+
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; left: 12px; top: -48px; z-index: 100;
+  padding: 8px 14px; background: var(--ink); color: var(--paper-2);
+  font-size: 13px; text-decoration: none; border-radius: 2px;
+  transition: top .2s var(--ease-out);
+}
+.skip-link:focus { top: 12px; }
+
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+kbd {
+  font-family: var(--font-mono); font-size: 11px; padding: 1px 5px;
+  border: 1px solid var(--rule-strong); border-bottom-width: 2px;
+  border-radius: 3px; background: var(--paper-2);
+}
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(18px, 3vw, 42px) clamp(14px, 3vw, 32px) 48px;
+}
+
+/* ============================== 报头 ============================== */
+.masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(18px, 3vw, 40px);
+  align-items: end;
+  padding-bottom: clamp(16px, 2.4vw, 26px);
+  border-bottom: 2px solid var(--ink);
+  position: relative;
+}
+.overline {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+.masthead h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(2.5rem, 6.4vw, 4.3rem);
+  line-height: 1.02;
+  letter-spacing: .02em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.stamp {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: .18em;
+  color: var(--red-ink);
+  border: 2.5px double var(--red-ink);
+  border-radius: 3px;
+  padding: 5px 9px 5px 11px;
+  transform: rotate(-6deg);
+  opacity: .86;
+  background: rgba(200, 69, 42, .05);
+  white-space: nowrap;
+}
+.mast-stamp { font-size: 12px; transform: rotate(-6deg) translateY(4px); }
+.lede {
+  margin: 16px 0 0;
+  max-width: 34em;
+  font-size: clamp(15px, 1.6vw, 17px);
+  color: var(--ink-2);
+}
+.mast-stats {
+  display: flex;
+  gap: clamp(16px, 2.4vw, 30px);
+  margin: 0;
+}
+.mast-stats > div {
+  border-left: 1px solid var(--rule-strong);
+  padding-left: 12px;
+  min-width: 78px;
+}
+.mast-stats dt {
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.mast-stats dd {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.mast-stats dd small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-left: 3px;
+}
+
+/* ============================== 标签页 ============================== */
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-top: 22px;
+  border-bottom: 1.5px solid var(--ink);
+  position: relative;
+  z-index: 2;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  appearance: none;
+  border: 1px solid var(--rule-strong);
+  border-bottom: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: .02em;
+  padding: 9px 16px 8px;
+  white-space: nowrap;
+  border-radius: 6px 6px 0 0;
+  position: relative;
+  top: 1.5px;
+  transition: color .18s var(--ease-out), background .18s var(--ease-out);
+}
+.tab .num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--red);
+  margin-right: 5px;
+  letter-spacing: .04em;
+}
+.tab:hover { color: var(--ink); background: rgba(250, 246, 236, .55); }
+.tab[aria-selected="true"] {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-color: var(--ink);
+  border-bottom: 2px solid var(--paper-2);
+  margin-bottom: -1.5px;
+  top: 0;
+}
+.tabs-note {
+  margin-left: auto;
+  padding: 0 4px 6px 16px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* ============================== 纸张 ============================== */
+.sheet {
+  position: relative;
+  background-color: var(--paper-2);
+  background-image: radial-gradient(rgba(31, 27, 21, .028) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+  border: 1px solid var(--ink);
+  box-shadow: var(--shadow-print);
+  padding: clamp(18px, 3vw, 36px);
+  animation: sheetIn .32s var(--ease-out);
+}
+.sheet::before, .sheet::after {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  opacity: .55;
+  pointer-events: none;
+}
+.sheet::before { content: "+"; left: 8px; top: 4px; }
+.sheet::after { content: "+"; right: 8px; bottom: 2px; }
+@keyframes sheetIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin-bottom: clamp(16px, 2.4vw, 26px);
+}
+.panel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+  letter-spacing: .02em;
+  line-height: 1.2;
+}
+.sec-num {
+  font-family: var(--font-mono);
+  font-size: .55em;
+  color: var(--red);
+  font-weight: 600;
+  margin-right: 8px;
+  vertical-align: 3px;
+  letter-spacing: .05em;
+}
+.panel-desc { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 46em; }
+
+h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.02rem;
+  letter-spacing: .04em;
+}
+
+/* ============================== 按钮 ============================== */
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out), background .16s;
+  text-decoration: none;
+}
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 rgba(31, 27, 21, .18); }
+.btn:active { transform: none; box-shadow: none; }
+.btn-small { padding: 7px 12px; font-size: 13px; }
+.btn-primary { background: var(--ink); color: var(--paper-2); }
+.btn-primary:hover { background: #2c261d; }
+.btn-danger { color: var(--red-ink); border-color: var(--red-ink); }
+.btn-danger:hover { background: var(--red-soft); }
+.btn-danger.armed { background: var(--red); color: #fff8ee; border-color: var(--red-ink); }
+
+/* ============================== 01 遗忘曲线 ============================== */
+.curve-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  gap: clamp(20px, 3vw, 44px);
+  align-items: start;
+}
+.chart-col { min-width: 0; }
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-2); }
+.lg { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.lg-line { display: inline-block; width: 26px; height: 0; border-top: 2.5px solid var(--red); }
+.lg-blue { border-top: 2px dashed var(--blue); }
+.lg-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 3px var(--red);
+}
+.chart-window { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: .06em; }
+
+.chart-wrap {
+  position: relative;
+  border: 1px solid var(--ink);
+  background-color: #f8f3e6;
+  background-image:
+    linear-gradient(rgba(31, 27, 21, .04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 27, 21, .04) 1px, transparent 1px);
+  background-size: 24px 24px;
+  overflow: hidden;
+}
+#curveCanvas {
+  display: block;
+  width: 100%;
+  height: clamp(280px, 37vw, 380px);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.chart-tooltip {
+  position: absolute;
+  z-index: 5;
+  min-width: 138px;
+  padding: 8px 11px;
+  background: var(--ink);
+  color: #f6efe2;
+  font-size: 12px;
+  line-height: 1.55;
+  border-radius: 2px;
+  pointer-events: none;
+  box-shadow: 4px 4px 0 rgba(31, 27, 21, .18);
+}
+.chart-tooltip b { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; color: #d9cdb6; margin-bottom: 2px; }
+.chart-tooltip span { display: flex; justify-content: space-between; gap: 14px; }
+.chart-tooltip em { font-style: normal; font-family: var(--font-mono); font-weight: 600; }
+.tip-cur { color: #ffb59f; }
+.tip-base { color: #a9d3e4; }
+
+.chart-hint {
+  min-height: 1.6em;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  transition: color .2s;
+}
+.chart-hint.is-warn { color: var(--red-ink); }
+.chart-hint.is-ok { color: var(--green); }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
+}
+.kpi { padding: 12px 14px 13px; border-left: 1px solid var(--rule); min-width: 0; }
+.kpi:first-child { border-left: none; padding-left: 0; }
+.kpi-label { display: block; font-size: 11.5px; letter-spacing: .05em; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-num {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.5rem, 3.1vw, 2.2rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+.kpi-main .kpi-num { color: var(--red-ink); }
+.kpi-gain { color: var(--green); }
+.curve-summary {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.7;
+  padding-left: 12px;
+  border-left: 3px solid var(--red);
+}
+
+.controls {
+  border-left: 1px dashed var(--rule-strong);
+  padding-left: clamp(16px, 2.4vw, 30px);
+  min-width: 0;
+}
+.controls h3 { font-size: 1.1rem; margin-bottom: 14px; }
+.field { margin-bottom: 22px; }
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.field-head output { font-weight: 600; font-size: 13px; color: var(--red-ink); }
+.field-help { margin: 7px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.55; }
+.field-help.inline { display: inline; margin-left: 8px; }
+
+input[type="range"] {
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--red);
+  cursor: pointer;
+}
+
+.presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.preset {
+  appearance: none;
+  border: 1px dashed var(--rule-strong);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 2px;
+  transition: all .16s var(--ease-out);
+  white-space: nowrap;
+}
+.preset:hover { border-color: var(--ink); color: var(--ink); background: var(--paper); }
+.preset[aria-pressed="true"] { background: var(--ink); border: 1px solid var(--ink); color: var(--paper-2); }
+.preset .rec { font-family: var(--font-mono); font-size: 9px; color: var(--red); margin-left: 4px; vertical-align: 2px; }
+.preset[aria-pressed="true"] .rec { color: #f3b7a4; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; margin-bottom: 10px; }
+.chips-empty { font-size: 12px; color: var(--ink-3); font-style: italic; padding: 5px 0; }
+.day-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  padding: 3px 3px 3px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.day-chip b { font-weight: 600; color: var(--red-ink); margin-right: 2px; }
+.day-chip button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  font-size: 15px;
+  color: var(--ink-3);
+  border-radius: 2px;
+  display: inline-grid;
+  place-items: center;
+  transition: background .15s, color .15s;
+}
+.day-chip button:hover { background: var(--red-soft); color: var(--red-ink); }
+
+.add-row { display: flex; gap: 8px; }
+.add-row input[type="number"] {
+  width: 100px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.add-row input[type="number"]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 2px var(--blue-soft); }
+
+.model-note {
+  margin-top: 26px;
+  padding: 12px 14px;
+  background: rgba(31, 27, 21, .04);
+  border-left: 3px solid var(--ink-3);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.model-note p { margin: 0; }
+.model-note .note-title { font-size: 10.5px; letter-spacing: .1em; color: var(--ink-3); margin-bottom: 4px; }
+.model-note sup { font-size: .75em; }
+
+/* ============================== 02 卡片闯关 ============================== */
+.cards-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr);
+  gap: clamp(20px, 3vw, 44px);
+  align-items: start;
+}
+.card-col { min-width: 0; }
+.card-stage { position: relative; }
+
+.flashcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(300px, 34vw, 372px);
+  padding: clamp(20px, 2.8vw, 34px);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--shadow-print);
+  cursor: pointer;
+  transition: transform .2s var(--ease-out), box-shadow .2s var(--ease-out);
+  user-select: none;
+  overflow: hidden;
+}
+.flashcard:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 rgba(31, 27, 21, .12); }
+.flashcard:active { transform: none; box-shadow: 3px 3px 0 rgba(31, 27, 21, .10); }
+.tape {
+  position: absolute;
+  width: 92px;
+  height: 24px;
+  background: rgba(196, 165, 96, .45);
+  box-shadow: 0 1px 1px rgba(31, 27, 21, .08);
+  pointer-events: none;
+}
+.tape-a { top: -8px; left: 22px; transform: rotate(-4deg); }
+.tape-b { right: 20px; bottom: -9px; transform: rotate(3deg); width: 78px; }
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  margin-bottom: clamp(18px, 2.6vw, 30px);
+}
+.card-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .04em;
+  background: var(--ink);
+  color: var(--paper-2);
+  padding: 3px 8px;
+  border-radius: 2px;
+}
+.card-stage-pill {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--red-ink);
+  border: 1px solid var(--red-ink);
+  border-radius: 2px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.card-face {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+  animation: faceIn .26s var(--ease-out);
+}
+@keyframes faceIn {
+  from { opacity: 0; transform: rotateX(-10deg) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.face-label { margin: 0; font-size: 10.5px; letter-spacing: .14em; color: var(--ink-3); }
+.card-question {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.35rem, 2.5vw, 1.95rem);
+  line-height: 1.45;
+  letter-spacing: .01em;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.card-answer {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.08rem, 1.8vw, 1.36rem);
+  line-height: 1.7;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.flip-hint { margin: 0; font-size: 10.5px; letter-spacing: .04em; color: var(--ink-3); }
+
+.flashcard .face-back { display: none; }
+.flashcard.flipped .face-front { display: none; }
+.flashcard.flipped .face-back { display: flex; }
+.flashcard.flipped { background: #f7f1e2; }
+
+.deck-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  min-height: clamp(300px, 34vw, 372px);
+  padding: 30px 22px;
+  background: var(--paper);
+  border: 1.5px dashed var(--ink);
+}
+.big-stamp { font-size: 15px; padding: 8px 14px; letter-spacing: .22em; transform: rotate(-5deg); }
+.deck-empty h3 { margin: 6px 0 0; font-size: 1.35rem; }
+.deck-empty p { margin: 0; max-width: 30em; }
+.empty-next { font-size: 13px; color: var(--ink-2); }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.grade {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 11px 14px 10px;
+  text-align: left;
+  background: var(--paper-2);
+  border: 1px solid var(--ink);
+  border-bottom-width: 4px;
+  border-radius: 2px;
+  transition: transform .16s var(--ease-out), box-shadow .16s var(--ease-out), background .16s, opacity .16s;
+  min-width: 0;
+}
+.grade-main { font-weight: 700; font-size: 15px; letter-spacing: .04em; }
+.grade-sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.grade-again { border-bottom-color: var(--red); }
+.grade-again:hover:not(:disabled) { background: var(--red-soft); }
+.grade-hard { border-bottom-color: var(--ochre); }
+.grade-hard:hover:not(:disabled) { background: var(--ochre-soft); }
+.grade-good { border-bottom-color: var(--green); }
+.grade-good:hover:not(:disabled) { background: var(--green-soft); }
+.grade:hover:not(:disabled) { transform: translate(-1px, -2px); box-shadow: 3px 3px 0 rgba(31, 27, 21, .14); }
+.grade:active:not(:disabled) { transform: translate(0, -1px); box-shadow: none; }
+.grade:disabled { opacity: .38; }
+.grade-again .grade-main { color: var(--red-ink); }
+.grade-hard .grade-main { color: var(--ochre); }
+.grade-good .grade-main { color: var(--green); }
+
+.key-hint { margin: 12px 0 0; font-size: 11px; color: var(--ink-3); letter-spacing: .02em; }
+
+.cards-side { min-width: 0; }
+.side-block {
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px dashed var(--rule-strong);
+}
+.side-block:last-child { border-bottom: none; margin-bottom: 0; }
+.side-block h3 { font-size: .98rem; margin-bottom: 10px; }
+.progress-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12px; margin-bottom: 7px; }
+.progress-row .mono:first-child { font-size: 15px; font-weight: 600; }
+.progress-bar {
+  height: 9px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(135deg, var(--red) 0 6px, var(--red-ink) 6px 12px);
+  transition: width .35s var(--ease-out);
+}
+
+.rule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.rule-list li { display: flex; gap: 8px; align-items: flex-start; }
+.rule-list b { color: var(--ink); }
+.dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; }
+.dot-red { background: var(--red); }
+.dot-ochre { background: var(--ochre); }
+.dot-green { background: var(--green); }
+
+.add-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ink);
+  padding: 4px 0;
+  list-style: none;
+  user-select: none;
+}
+.add-card summary::-webkit-details-marker { display: none; }
+.add-card summary::before { content: ""; }
+.add-card[open] summary { color: var(--red-ink); }
+.add-card form { display: grid; gap: 8px; margin-top: 8px; }
+.add-card textarea, .add-card input[type="text"] {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.add-card textarea:focus, .add-card input[type="text"]:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 2px var(--blue-soft); }
+.add-card .btn { justify-self: start; }
+.add-card .field-help { margin-top: 0; min-height: 1.2em; }
+.add-card .field-help.is-err { color: var(--red-ink); }
+.add-card .field-help.is-ok { color: var(--green); }
+
+/* ============================== 03 学习报告 ============================== */
+.report-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.rstat { padding: 14px 16px 15px; border-left: 1px dashed var(--rule-strong); min-width: 0; }
+.rstat:first-child { border-left: none; padding-left: 0; }
+.rstat-label { display: block; font-size: 11.5px; letter-spacing: .06em; color: var(--ink-3); }
+.rstat-num {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.8rem, 3.4vw, 2.5rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.rstat-num small { font-family: var(--font-body); font-weight: 500; font-size: 12px; color: var(--ink-3); margin-left: 4px; }
+
+.report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 40px);
+  margin-top: 24px;
+}
+.report-block { min-width: 0; }
+.report-block h3 { margin-bottom: 14px; }
+
+.week-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  height: 190px;
+  padding: 6px 4px 0;
+  border-bottom: 1px solid var(--ink);
+  align-items: end;
+}
+.bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; min-width: 0; }
+.bar-val { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); line-height: 1; min-height: 12px; }
+.bar-track { width: 100%; max-width: 34px; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.bar-fill { width: 100%; background: var(--blue-soft); border: 1px solid var(--blue); border-bottom: none; min-height: 0; transition: height .4s var(--ease-out); }
+.bar-col.is-today .bar-fill { background: var(--red); border-color: var(--red-ink); }
+.bar-col.is-today .bar-val { color: var(--red-ink); font-weight: 600; }
+.bar-day { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); text-align: center; line-height: 1.35; padding-bottom: 4px; white-space: nowrap; }
+.bar-col.is-today .bar-day { color: var(--red-ink); font-weight: 600; }
+
+.ladder { display: grid; gap: 9px; }
+.ladder-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 12.5px; }
+.ladder-name { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+.ladder-track { height: 14px; background: rgba(31, 27, 21, .06); border: 1px solid var(--rule); }
+.ladder-bar { height: 100%; background: var(--ink-2); min-width: 0; transition: width .4s var(--ease-out); }
+.ladder-row:nth-child(1) .ladder-bar { background: var(--red); }
+.ladder-row:nth-child(2) .ladder-bar { background: var(--ochre); }
+.ladder-row:nth-child(n+4) .ladder-bar { background: var(--green); }
+.ladder-count { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink); font-weight: 600; }
+
+.table-block { margin-top: 26px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--ink); background: var(--paper); }
+.card-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 600px; }
+.card-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--ink-3);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ink);
+  white-space: nowrap;
+  background: rgba(31, 27, 21, .04);
+}
+.card-table td { padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.card-table tr:last-child td { border-bottom: none; }
+.card-table td.cell-front { max-width: 360px; color: var(--ink); }
+.card-table td.mono { white-space: nowrap; }
+.status-pill {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 7px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.status-pill.is-mastered { color: var(--green); border-color: var(--green); background: var(--green-soft); font-weight: 600; }
+.status-pill.is-learning { color: var(--ochre); border-color: var(--ochre); background: var(--ochre-soft); }
+
+.report-actions { margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--rule-strong); }
+.report-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* ============================== 页脚 & 提示 ============================== */
+.colophon {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule-strong);
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.75;
+}
+.colophon p { margin: 0 0 4px; }
+.colophon b { color: var(--ink-2); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  transform: translate(-50%, 16px);
+  max-width: min(90vw, 420px);
+  padding: 10px 16px;
+  background: var(--ink);
+  color: #f6efe2;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 rgba(31, 27, 21, .22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s var(--ease-out), transform .22s var(--ease-out);
+  text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ============================== 响应式 ============================== */
+@media (max-width: 1000px) {
+  .tabs-note { display: none; }
+}
+@media (max-width: 940px) {
+  .masthead { grid-template-columns: 1fr; align-items: start; }
+  .mast-stats { width: 100%; }
+  .mast-stats > div { flex: 1; }
+  .curve-grid, .cards-grid, .report-grid { grid-template-columns: 1fr; }
+  .controls { border-left: none; border-top: 1px dashed var(--rule-strong); padding-left: 0; padding-top: 20px; }
+  .model-note { margin-top: 18px; }
+}
+@media (max-width: 640px) {
+  .report-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rstat:nth-child(3) { border-left: none; padding-left: 0; border-top: 1px dashed var(--rule-strong); }
+  .rstat:nth-child(4) { border-top: 1px dashed var(--rule-strong); }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpi { padding: 10px 12px; }
+  .kpi:nth-child(3) { grid-column: 1 / -1; border-left: none; border-top: 1px dashed var(--rule-strong); padding-left: 0; }
+  .ratings { gap: 7px; }
+  .grade { padding: 10px 10px 9px; }
+  .grade-main { font-size: 14px; }
+  .grade-sub { font-size: 9.5px; }
+  .tab { padding: 8px 12px 7px; font-size: 13px; }
+  .card-meta { flex-wrap: wrap; }
+  .card-stage-pill { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-left">
+      <p class="overline">Memory Lab · 记录本 No. 03 · 信息科学与技术课程项目</p>
+      <h1>记忆实验室<span class="stamp mast-stamp">间隔重复</span></h1>
+      <p class="lede">用一条会「掉下去」的曲线，看懂为什么复习要卡在快要忘记的时候。</p>
+    </div>
+    <dl class="mast-stats" aria-label="学习概览">
+      <div><dt>连续打卡</dt><dd><span id="hdrStreak">0</span><small>天</small></dd></div>
+      <div><dt>已掌握</dt><dd><span id="hdrMastered">0</span><small>张</small></dd></div>
+      <div><dt>今日待复习</dt><dd><span id="hdrDue">0</span><small>张</small></dd></div>
+    </dl>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="实验室分区" id="tabList">
+    <button class="tab" type="button" id="tab-curve" role="tab" aria-selected="true" aria-controls="panel-curve" data-tab="curve"><span class="num">01</span>遗忘曲线</button>
+    <button class="tab" type="button" id="tab-cards" role="tab" aria-selected="false" aria-controls="panel-cards" data-tab="cards" tabindex="-1"><span class="num">02</span>卡片闯关</button>
+    <button class="tab" type="button" id="tab-report" role="tab" aria-selected="false" aria-controls="panel-report" data-tab="report" tabindex="-1"><span class="num">03</span>学习报告</button>
+    <span class="tabs-note">单文件离线可用 · 数据只保存在本机浏览器</span>
+  </nav>
+
+  <main id="main">
+    <!-- ===================== 01 遗忘曲线 ===================== -->
+    <section class="sheet tab-panel" id="panel-curve" role="tabpanel" aria-labelledby="tab-curve" tabindex="0">
+      <div class="panel-head">
+        <h2><span class="sec-num">01</span>遗忘曲线实验台</h2>
+        <p class="panel-desc">拖动参数、点图表加复习日，看 30 天后的记忆保留率怎么变。</p>
+      </div>
+
+      <div class="curve-grid">
+        <div class="chart-col">
+          <div class="chart-head">
+            <div class="legend" aria-hidden="true">
+              <span class="lg"><i class="lg-line"></i>当前方案</span>
+              <span class="lg"><i class="lg-line lg-blue"></i>不复习</span>
+              <span class="lg"><i class="lg-dot"></i>复习点（点图表可添加）</span>
+            </div>
+            <span class="chart-window">观测窗口 · 30 天</span>
+          </div>
+
+          <div class="chart-wrap" id="chartWrap">
+            <canvas id="curveCanvas" role="img" aria-label="遗忘曲线图"></canvas>
+            <div class="chart-tooltip" id="chartTooltip" hidden></div>
+          </div>
+          <p class="chart-hint" id="planHint" role="status">点一下图表，可以在对应的一天加一个复习点。</p>
+
+          <div class="kpis" aria-live="polite">
+            <div class="kpi">
+              <span class="kpi-label">30 天后 · 不复习</span>
+              <span class="kpi-num" id="kpiBaseline">—</span>
+            </div>
+            <div class="kpi kpi-main">
+              <span class="kpi-label">30 天后 · 当前方案</span>
+              <span class="kpi-num" id="kpiCurrent">—</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">提升</span>
+              <span class="kpi-num kpi-gain" id="kpiGain">—</span>
+            </div>
+          </div>
+          <p class="curve-summary" id="curveSummary">—</p>
+        </div>
+
+        <aside class="controls" aria-label="实验参数">
+          <h3>实验参数</h3>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="s0Range">初始记忆强度 S₀</label>
+              <output class="mono" id="s0Value" for="s0Range">2.0 天</output>
+            </div>
+            <input type="range" id="s0Range" min="1" max="6" step="0.5" value="2" aria-describedby="s0Help">
+            <p class="field-help" id="s0Help">学完一个新知识后，不复习还能记住多久（单位：天）。</p>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <span>复习方案</span>
+              <span class="mono muted" id="reviewCountLabel">已安排 4 次</span>
+            </div>
+            <div class="presets" id="presetRow">
+              <button type="button" class="preset" data-key="" data-days="">不复习</button>
+              <button type="button" class="preset" data-key="1" data-days="1">突击 1 次</button>
+              <button type="button" class="preset" data-key="1,3,7" data-days="1,3,7">间隔 3 次</button>
+              <button type="button" class="preset" data-key="1,3,7,15" data-days="1,3,7,15">推荐 4 次<sup class="rec">★</sup></button>
+              <button type="button" class="preset" data-key="1,2,4,7,15" data-days="1,2,4,7,15">密集 5 次</button>
+            </div>
+            <div class="chips" id="reviewChips" aria-live="polite"></div>
+            <div class="add-row">
+              <label class="sr-only" for="reviewDayInput">自定义复习日（第几天）</label>
+              <input type="number" id="reviewDayInput" min="1" max="29" step="1" inputmode="numeric" placeholder="第几天">
+              <button type="button" class="btn btn-small" id="addReviewBtn">加入复习</button>
+            </div>
+          </div>
+
+          <div class="model-note">
+            <p class="mono note-title">模型说明（简化）</p>
+            <p>保留率 R(t) = e<sup>−t / S</sup>。每次复习把 R 拉回 100%，并把记忆强度 S 乘以 <span class="mono">1.6 + 1.2 / i</span>（第 i 次复习）。边际收益递减——所以复习不是越多越好，间隔才是关键。</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== 02 卡片闯关 ===================== -->
+    <section class="sheet tab-panel" id="panel-cards" role="tabpanel" aria-labelledby="tab-cards" tabindex="0" hidden>
+      <div class="panel-head">
+        <h2><span class="sec-num">02</span>卡片闯关</h2>
+        <p class="panel-desc">先在心里作答，再翻面核对；按真实感觉评价，系统会安排下一次复习时间。</p>
+      </div>
+
+      <div class="cards-grid">
+        <div class="card-col">
+          <div class="card-stage" id="cardStageWrap">
+            <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="记忆卡片，点击翻面">
+              <span class="tape tape-a" aria-hidden="true"></span>
+              <span class="tape tape-b" aria-hidden="true"></span>
+              <div class="card-meta">
+                <span class="card-tag" id="cardTag">信息论</span>
+                <span class="mono muted" id="cardIndex">第 1 / 16 张</span>
+                <span class="card-stage-pill" id="cardStage">新卡</span>
+              </div>
+              <div class="card-face face-front" id="faceFront">
+                <p class="face-label mono">QUESTION · 问题</p>
+                <p class="card-question" id="cardFront">—</p>
+                <p class="flip-hint mono" id="flipHint">点击卡片 / 按空格翻面</p>
+              </div>
+              <div class="card-face face-back" id="faceBack">
+                <p class="face-label mono">ANSWER · 参考答案</p>
+                <p class="card-answer" id="cardBack">—</p>
+                <p class="flip-hint mono">先自己说一遍，再对照上面的答案</p>
+              </div>
+            </div>
+
+            <div class="deck-empty" id="deckEmpty" hidden>
+              <span class="stamp big-stamp">本轮完成</span>
+              <h3 id="emptyTitle">今日复习已清空</h3>
+              <p id="emptySub" class="muted"></p>
+              <p id="emptyNext" class="empty-next"></p>
+              <div class="empty-actions">
+                <button type="button" class="btn btn-primary" id="btnFreeDrill">自由练习全部卡片</button>
+                <button type="button" class="btn" id="btnGoReport">查看学习报告</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ratings" id="ratingRow">
+            <button type="button" class="grade grade-again" data-grade="0" disabled><span class="grade-main">忘记</span><span class="grade-sub">1 · <span id="nextAgain">本轮稍后再练</span></span></button>
+            <button type="button" class="grade grade-hard" data-grade="1" disabled><span class="grade-main">模糊</span><span class="grade-sub">2 · <span id="nextHard">明天再见</span></span></button>
+            <button type="button" class="grade grade-good" data-grade="2" disabled><span class="grade-main">记得</span><span class="grade-sub">3 · <span id="nextGood">3 天后</span></span></button>
+          </div>
+          <p class="key-hint mono">快捷键：<kbd>空格</kbd> 翻面 · <kbd>1</kbd> 忘记 · <kbd>2</kbd> 模糊 · <kbd>3</kbd> 记得</p>
+        </div>
+
+        <aside class="cards-side">
+          <div class="side-block">
+            <h3>本轮进度</h3>
+            <div class="progress-row">
+              <span class="mono" id="progressText">0 / 0</span>
+              <span class="mono muted" id="dueCountText">今日待复习 0 张</span>
+            </div>
+            <div class="progress-bar" id="progressBar" role="progressbar" aria-label="本轮进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progressFill"></div></div>
+            <p class="field-help" id="progressNote">完成本轮后，到期的卡片会自动出现在下一天。</p>
+          </div>
+
+          <div class="side-block">
+            <h3>三个按钮怎么选</h3>
+            <ul class="rule-list">
+              <li><i class="dot dot-red" aria-hidden="true"></i><span><b>忘记</b>：没想起来。回到「新卡」，本轮队尾再出现一次。</span></li>
+              <li><i class="dot dot-ochre" aria-hidden="true"></i><span><b>模糊</b>：想起来了但不熟。1 天后再见。</span></li>
+              <li><i class="dot dot-green" aria-hidden="true"></i><span><b>记得</b>：闭卷能讲清楚。升一阶，间隔按 1 → 3 → 7 → 15 → 30 天拉长。</span></li>
+            </ul>
+          </div>
+
+          <details class="side-block add-card" id="addCardBox">
+            <summary>＋ 添加自己的卡片</summary>
+            <form id="addCardForm" novalidate>
+              <label class="sr-only" for="newFront">问题</label>
+              <textarea id="newFront" rows="2" maxlength="120" placeholder="正面：问题（例如：什么是 Bloom 过滤器？）" required></textarea>
+              <label class="sr-only" for="newBack">答案</label>
+              <textarea id="newBack" rows="3" maxlength="300" placeholder="背面：参考答案（一句话讲清楚即可）" required></textarea>
+              <label class="sr-only" for="newTag">分类标签</label>
+              <input type="text" id="newTag" maxlength="8" placeholder="标签（可选，如：数据结构）">
+              <button type="submit" class="btn btn-small btn-primary">加入卡片库</button>
+              <p class="field-help" id="addCardHint" role="status"></p>
+            </form>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== 03 学习报告 ===================== -->
+    <section class="sheet tab-panel" id="panel-report" role="tabpanel" aria-labelledby="tab-report" tabindex="0" hidden>
+      <div class="panel-head">
+        <h2><span class="sec-num">03</span>学习报告</h2>
+        <p class="panel-desc">打卡、复习量和卡片熟练度都记在这本本子上；数据只保存在你的浏览器里。</p>
+      </div>
+
+      <div class="report-stats">
+        <div class="rstat"><span class="rstat-label">连续打卡</span><span class="rstat-num"><span id="repStreak">0</span><small>天</small></span></div>
+        <div class="rstat"><span class="rstat-label">累计复习</span><span class="rstat-num"><span id="repTotal">0</span><small>次</small></span></div>
+        <div class="rstat"><span class="rstat-label">已掌握卡片</span><span class="rstat-num"><span id="repMastered">0</span><small>张</small></span></div>
+        <div class="rstat"><span class="rstat-label">今日复习</span><span class="rstat-num"><span id="repToday">0</span><small>次</small></span></div>
+      </div>
+
+      <div class="report-grid">
+        <div class="report-block">
+          <h3>最近 7 天复习量</h3>
+          <div class="week-chart" id="weekChart" role="img" aria-label="最近 7 天每天的复习次数"></div>
+          <p class="field-help" id="weekNote">柱子越高，说明当天完成的卡片越多；红色柱子是今天。</p>
+        </div>
+        <div class="report-block">
+          <h3>记忆阶梯</h3>
+          <div class="ladder" id="stageLadder"></div>
+          <p class="field-help">升到「7 天后」一阶就算掌握：能在越来越长的间隔后仍然想起来。</p>
+        </div>
+      </div>
+
+      <div class="report-block table-block">
+        <h3>全部卡片</h3>
+        <div class="table-wrap">
+          <table class="card-table">
+            <thead>
+              <tr><th>卡片</th><th>标签</th><th>阶段</th><th>下次复习</th><th>状态</th></tr>
+            </thead>
+            <tbody id="cardTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="report-actions">
+        <div>
+          <button type="button" class="btn btn-small" id="exportBtn">导出学习数据（JSON）</button>
+          <button type="button" class="btn btn-small btn-danger" id="resetBtn">清空所有学习数据</button>
+          <span class="field-help inline" id="resetHint"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <p><b>方法依据</b>：提取练习（Roediger &amp; Karpicke, 2006）、间隔效应（Cepeda 等, 2006；Dunlosky 等, 2013）、交错练习（Rohrer &amp; Taylor, 2007）；遗忘曲线模型简化自 Ebbinghaus（1885）。</p>
+    <p class="mono">记忆实验室 v1.0 · 单文件离线网页应用 · 数据保存在 localStorage · 用 WorkBuddy（类 Codex 的 AI 编程工具）辅助完成</p>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+   * 0. 常量与卡片库
+   * ============================================================ */
+  const STORAGE_KEY = 'memory-lab-v1';
+  const INTERVALS = [0, 1, 3, 7, 15, 30];
+  const STAGE_NAMES = ['新卡', '1 天后', '3 天后', '7 天后', '15 天后', '30 天后'];
+  const HORIZON = 30;
+  const MAX_REVIEWS = 8;
+
+  const C = {
+    ink: '#1f1b15',
+    inkStrong: 'rgba(31,27,21,.55)',
+    grid: 'rgba(31,27,21,.10)',
+    muted: '#7a7060',
+    red: '#c8452a',
+    redInk: '#9f3320',
+    blue: '#2b5a70',
+    paper: '#faf6ec'
+  };
+  const MONO = '"JetBrains Mono","IBM Plex Mono","Cascadia Mono",Consolas,monospace';
+  const PAD = { l: 46, r: 18, t: 28, b: 40 };
+
+  const DECK = [
+    { id: 'c01', tag: '信息论', front: '信息熵 H(X) 衡量的是什么？什么时候熵最大？', back: '衡量随机变量的不确定性（也就是平均信息量）。H(X) = −Σ p(x)·log₂ p(x)；当所有事件等概率出现时，熵达到最大值。' },
+    { id: 'c02', tag: '信息论', front: '奈奎斯特采样定理要求采样频率至少达到信号最高频率的多少倍？', back: '至少 2 倍。低于这个频率会发生频谱混叠，原始信号无法无失真地恢复。' },
+    { id: 'c03', tag: '计算机基础', front: '冯·诺依曼体系结构由哪五大部件组成？', back: '运算器、控制器、存储器、输入设备和输出设备。核心思想是「存储程序」：程序和数据一起以二进制形式存放在存储器里。' },
+    { id: 'c04', tag: '计算机基础', front: '十进制数 13 用二进制表示是多少？', back: '1101。因为 8 + 4 + 1 = 13；不断除以 2 取余、再倒着读余数也能得到。' },
+    { id: 'c05', tag: '计算机基础', front: 'CPU 中的 Cache（高速缓存）起什么作用？', back: '缓解 CPU 与主存之间的速度差距，存放近期常用数据和指令，减少平均访存延迟。依据是程序的局部性原理。' },
+    { id: 'c06', tag: '数据结构', front: '栈（Stack）和队列（Queue）在存取元素时分别遵循什么原则？', back: '栈：后进先出（LIFO），像一摞盘子；队列：先进先出（FIFO），像排队买饭。' },
+    { id: 'c07', tag: '数据结构', front: '在长度为 n 的有序数组上做二分查找，时间复杂度是多少？', back: 'O(log n)。每次比较后候选范围缩小一半；前提是有序且支持随机访问。' },
+    { id: 'c08', tag: '计算机网络', front: 'TCP 与 UDP 最核心的区别是什么？各适合什么场景？', back: 'TCP 面向连接、可靠传输、有拥塞控制，适合网页、文件传输；UDP 无连接、不保证可靠但开销小、时延低，适合直播、游戏、语音通话。' },
+    { id: 'c09', tag: '计算机网络', front: '在浏览器输入网址到看到网页，大致经历哪几步？', back: 'DNS 解析域名 → 建立 TCP 连接（HTTPS 还有 TLS 握手）→ 发送 HTTP 请求 → 服务器返回响应 → 浏览器解析并渲染页面。' },
+    { id: 'c10', tag: '人工智能', front: '机器学习中的过拟合是什么？写出两种缓解方法。', back: '模型在训练集上表现很好，但在新数据上表现差（泛化能力弱），把训练数据里的噪声也记住了。缓解：增加数据 / 数据增强、正则化、Dropout、早停、交叉验证。' },
+    { id: 'c11', tag: '人工智能', front: '梯度下降法的基本思想是什么？', back: '沿着损失函数对参数的负梯度方向不断更新参数，使损失逐步减小，从而找到较优参数。步长由学习率控制。' },
+    { id: 'c12', tag: '人工智能', front: '监督学习和无监督学习的主要区别是什么？', back: '看训练数据有没有标签。监督学习用有标签数据预测标签；无监督学习没有标签，目标是发现数据内在结构，如聚类、降维。' },
+    { id: 'c13', tag: '人工智能', front: '大语言模型（LLM）里的 Token 指的是什么？', back: 'Token（词元）是模型处理文本的基本单位。文本先被切分成 Token，模型按 Token 逐个生成内容并据此计费。' },
+    { id: 'c14', tag: '数据库', front: '数据库事务的 ACID 四个特性分别是什么？', back: '原子性（Atomicity）、一致性（Consistency）、隔离性（Isolation）、持久性（Durability）。经典例子是转账：扣款和加款要么都成功，要么都失败。' },
+    { id: 'c15', tag: '数据库', front: 'SQL 中 WHERE 和 HAVING 的区别是什么？', back: 'WHERE 在分组前对行过滤，不能直接使用聚合函数；HAVING 在 GROUP BY 分组后对分组结果过滤，可以使用聚合函数。' },
+    { id: 'c16', tag: '人工智能', front: '什么是图灵测试？它用来判断什么？', back: '让测试者通过对话判断对面是人还是机器；如果测试者无法可靠区分，就认为机器具备智能。图灵 1950 年提出。' }
+  ];
+
+  /* ============================================================
+   * 1. 小工具
+   * ============================================================ */
+  const $ = function (sel, root) { return (root || document).querySelector(sel); };
+  const $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function dateKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function todayKey() { return dateKey(new Date()); }
+  function parseKey(k) { const parts = String(k).split('-').map(Number); return new Date(parts[0], parts[1] - 1, parts[2]); }
+  function addDays(key, n) { const d = parseKey(key); d.setDate(d.getDate() + n); return dateKey(d); }
+  function diffDays(a, b) { return Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86400000); }
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function setText(sel, text) { const el = $(sel); if (el) el.textContent = text; }
+  function fmtPct(r) {
+    const p = r * 100;
+    if (p > 0 && p < 0.1) return '<0.1%';
+    return p.toFixed(1) + '%';
+  }
+  const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ============================================================
+   * 2. 状态与持久化
+   * ============================================================ */
+  function createInitialState() {
+    const today = todayKey();
+    const cards = {};
+    const order = [];
+    DECK.forEach(function (item) {
+      cards[item.id] = { id: item.id, tag: item.tag, front: item.front, back: item.back, stage: 0, due: today, reps: 0, lapses: 0, last: null, custom: false };
+      order.push(item.id);
+    });
+    return { version: 1, cards: cards, order: order, history: {}, created: today };
+  }
+
+  function normalizeState(raw) {
+    const fresh = createInitialState();
+    const state = { version: 1, cards: {}, order: [], history: (raw && typeof raw.history === 'object' && raw.history) || {}, created: (raw && raw.created) || fresh.created };
+    const rawCards = (raw && raw.cards) || {};
+    const seen = {};
+    fresh.order.forEach(function (id) {
+      const base = fresh.cards[id];
+      const saved = rawCards[id] || {};
+      state.cards[id] = {
+        id: id, tag: base.tag, front: base.front, back: base.back,
+        stage: clamp(Number(saved.stage) || 0, 0, 5),
+        due: typeof saved.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.due) ? saved.due : base.due,
+        reps: Number(saved.reps) || 0, lapses: Number(saved.lapses) || 0,
+        last: saved.last || null, custom: false
+      };
+      state.order.push(id);
+      seen[id] = true;
+    });
+    (Array.isArray(raw && raw.order) ? raw.order : []).forEach(function (id) {
+      if (seen[id] || !rawCards[id]) return;
+      const c = rawCards[id];
+      if (typeof c.front !== 'string' || typeof c.back !== 'string') return;
+      state.cards[id] = {
+        id: id, tag: String(c.tag || '自建').slice(0, 10), front: c.front.slice(0, 160), back: c.back.slice(0, 400),
+        stage: clamp(Number(c.stage) || 0, 0, 5),
+        due: typeof c.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.due) ? c.due : todayKey(),
+        reps: Number(c.reps) || 0, lapses: Number(c.lapses) || 0, last: c.last || null, custom: true
+      };
+      state.order.push(id);
+      seen[id] = true;
+    });
+    return state;
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.cards) return normalizeState(parsed);
+      }
+    } catch (e) { /* 隐私模式或存储不可用时退回初始状态 */ }
+    return createInitialState();
+  }
+
+  function saveState() {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 忽略存储异常 */ }
+  }
+
+  let state = null;
+
+  function listCards() {
+    return state.order.map(function (id) { return state.cards[id]; }).filter(Boolean);
+  }
+  function dueCards() {
+    const today = todayKey();
+    return listCards().filter(function (c) { return c.due <= today; })
+      .sort(function (a, b) {
+        if (a.due !== b.due) return a.due < b.due ? -1 : 1;
+        if (a.stage !== b.stage) return a.stage - b.stage;
+        return state.order.indexOf(a.id) - state.order.indexOf(b.id);
+      });
+  }
+  function computeStreak(history) {
+    let d = new Date();
+    let streak = 0;
+    const has = function (k) { return !!(history[k] && history[k].reviewed > 0); };
+    if (!has(dateKey(d))) d.setDate(d.getDate() - 1);
+    let guard = 0;
+    while (has(dateKey(d)) && guard < 3650) {
+      streak += 1;
+      d.setDate(d.getDate() - 1);
+      guard += 1;
+    }
+    return streak;
+  }
+
+  /* ============================================================
+   * 3. 遗忘曲线模型与绘制
+   * ============================================================ */
+  const curveState = { s0: 2, reviews: [1, 3, 7, 15] };
+  const PRESETS = [
+    { key: '', label: '不复习', days: [] },
+    { key: '1', label: '突击 1 次', days: [1] },
+    { key: '1,3,7', label: '间隔 3 次', days: [1, 3, 7] },
+    { key: '1,3,7,15', label: '推荐 4 次', days: [1, 3, 7, 15] },
+    { key: '1,2,4,7,15', label: '密集 5 次', days: [1, 2, 4, 7, 15] }
+  ];
+  const view = { W: 720, H: 360, hover: null, progress: 1 };
+  let canvas = null;
+  let ctx = null;
+  let drawToken = 0;
+
+  function computeModel(s0, reviews) {
+    const days = Array.from(new Set((reviews || []).map(Number).filter(function (d) {
+      return Number.isInteger(d) && d >= 1 && d < HORIZON;
+    }))).sort(function (a, b) { return a - b; });
+    const segs = [];
+    let a = 0;
+    let S = s0;
+    days.forEach(function (d, i) {
+      segs.push({ a: a, b: d, S: S });
+      S = S * (1.6 + 1.2 / (i + 1));
+      a = d;
+    });
+    segs.push({ a: a, b: HORIZON, S: S });
+    const at = function (t) {
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (t >= s.a && (t < s.b || i === segs.length - 1)) return Math.exp(-(t - s.a) / s.S);
+      }
+      return 0;
+    };
+    const baselineAt = function (t) { return Math.exp(-t / s0); };
+    let sumC = 0;
+    let sumB = 0;
+    const N = 300;
+    for (let i = 0; i <= N; i++) {
+      const t = (HORIZON * i) / N;
+      sumC += at(t);
+      sumB += baselineAt(t);
+    }
+    return {
+      days: days, segs: segs, at: at, baselineAt: baselineAt, finalS: S,
+      d30: at(HORIZON), baseline30: baselineAt(HORIZON),
+      avg: sumC / (N + 1), baselineAvg: sumB / (N + 1)
+    };
+  }
+
+  function getGeo() {
+    const plotW = view.W - PAD.l - PAD.r;
+    const plotH = view.H - PAD.t - PAD.b;
+    return {
+      plotW: plotW, plotH: plotH,
+      x: function (t) { return PAD.l + (t / HORIZON) * plotW; },
+      y: function (r) { return PAD.t + (1 - r) * plotH; }
+    };
+  }
+
+  function resizeCanvas() {
+    canvas = $('#curveCanvas');
+    if (!canvas) return;
+    ctx = canvas.getContext ? canvas.getContext('2d') : null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = canvas.clientWidth || 720;
+    const cssH = canvas.clientHeight || 360;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    view.W = cssW;
+    view.H = cssH;
+    if (ctx && ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawChart() {
+    if (!ctx) return;
+    const g = getGeo();
+    const x = g.x;
+    const y = g.y;
+    const W = view.W;
+    const H = view.H;
+    const model = computeModel(curveState.s0, curveState.reviews);
+    const endT = HORIZON * clamp(view.progress, 0, 1);
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic';
+
+    // 网格与坐标轴
+    ctx.lineWidth = 1;
+    ctx.font = '11px ' + MONO;
+    for (let d = 0; d <= HORIZON; d += 5) {
+      const px = Math.round(x(d)) + 0.5;
+      ctx.beginPath();
+      ctx.strokeStyle = d === 0 ? C.inkStrong : C.grid;
+      ctx.moveTo(px, PAD.t);
+      ctx.lineTo(px, PAD.t + g.plotH);
+      ctx.stroke();
+      ctx.fillStyle = C.muted;
+      ctx.textAlign = d === 0 ? 'left' : (d === HORIZON ? 'right' : 'center');
+      ctx.fillText(d === HORIZON ? '30 天' : String(d), px, PAD.t + g.plotH + 20);
+    }
+    for (let p = 0; p <= 100; p += 25) {
+      const py = Math.round(y(p / 100)) + 0.5;
+      ctx.beginPath();
+      ctx.strokeStyle = p === 0 ? C.inkStrong : C.grid;
+      ctx.moveTo(PAD.l, py);
+      ctx.lineTo(PAD.l + g.plotW, py);
+      ctx.stroke();
+      ctx.fillStyle = C.muted;
+      ctx.textAlign = 'right';
+      ctx.fillText(p + '%', PAD.l - 8, py - 4);
+    }
+    ctx.fillStyle = C.muted;
+    ctx.textAlign = 'left';
+    ctx.font = '10.5px ' + MONO;
+    ctx.fillText('记忆保留率 R(t)', PAD.l, 16);
+
+    // 不复习基线（蓝色虚线）
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = C.blue;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    const baseSteps = 120;
+    for (let i = 0; i <= baseSteps; i++) {
+      const t = (endT * i) / baseSteps;
+      const px = x(t);
+      const py = y(model.baselineAt(t));
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 当前方案曲线采样（每个复习段单独采样，段与段之间形成向上的跳变）
+    const pts = [];
+    model.segs.forEach(function (s) {
+      if (s.a > endT) return;
+      const hi = Math.min(s.b, endT);
+      const span = hi - s.a;
+      const n = Math.max(1, Math.ceil(span / 0.2));
+      for (let i = 0; i <= n; i++) {
+        const t = s.a + (span * i) / n;
+        pts.push([t, Math.exp(-(t - s.a) / s.S)]);
+      }
+    });
+
+    if (pts.length > 1) {
+      // 曲线下方面积
+      ctx.save();
+      const grad = ctx.createLinearGradient(0, PAD.t, 0, PAD.t + g.plotH);
+      grad.addColorStop(0, 'rgba(200,69,42,.22)');
+      grad.addColorStop(1, 'rgba(200,69,42,.02)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(x(pts[0][0]), y(0));
+      pts.forEach(function (p) { ctx.lineTo(x(p[0]), y(p[1])); });
+      ctx.lineTo(x(pts[pts.length - 1][0]), y(0));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 曲线
+      ctx.save();
+      ctx.strokeStyle = C.red;
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        const px = x(p[0]);
+        const py = y(p[1]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 复习点标记
+    curveState.reviews.forEach(function (d, i) {
+      if (d > endT + 0.001) return;
+      const px = x(d);
+      const py = y(1);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(159,51,32,.32)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px + 0.5, PAD.t);
+      ctx.lineTo(px + 0.5, PAD.t + g.plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(px, py, 9, 0, Math.PI * 2);
+      ctx.fillStyle = C.red;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = C.paper;
+      ctx.stroke();
+      ctx.fillStyle = '#fff8ee';
+      ctx.font = '600 9px ' + MONO;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('R' + (i + 1), px, py + 0.5);
+      ctx.textBaseline = 'alphabetic';
+    });
+
+    // 悬停十字线与圆点
+    if (view.hover) {
+      const d = view.hover.day;
+      const px = x(d);
+      ctx.save();
+      ctx.strokeStyle = C.inkStrong;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px + 0.5, PAD.t);
+      ctx.lineTo(px + 0.5, PAD.t + g.plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      const rC = model.at(d);
+      const rB = model.baselineAt(d);
+      ctx.beginPath();
+      ctx.arc(px, y(rC), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = C.red;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = C.paper;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px, y(rB), 4, 0, Math.PI * 2);
+      ctx.fillStyle = C.blue;
+      ctx.fill();
+      ctx.strokeStyle = C.paper;
+      ctx.stroke();
+    }
+  }
+
+  function animateDraw() {
+    drawToken += 1;
+    const token = drawToken;
+    if (reducedMotion) {
+      view.progress = 1;
+      drawChart();
+      return;
+    }
+    const nowFn = (window.performance && typeof window.performance.now === 'function')
+      ? function () { return window.performance.now(); }
+      : function () { return Date.now(); };
+    const start = nowFn();
+    view.progress = 0;
+    function frame(now) {
+      if (token !== drawToken) return;
+      const raw = typeof now === 'number' ? now : nowFn();
+      const t = clamp((raw - start) / 620, 0, 1);
+      view.progress = 1 - Math.pow(1 - t, 3);
+      drawChart();
+      if (view.hover) updateTooltip();
+      if (t < 1) {
+        window.requestAnimationFrame(frame);
+      } else {
+        view.progress = 1;
+        drawChart();
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  function updateTooltip() {
+    const tip = $('#chartTooltip');
+    if (!tip) return;
+    if (!view.hover) { tip.hidden = true; return; }
+    const g = getGeo();
+    const day = view.hover.day;
+    const model = computeModel(curveState.s0, curveState.reviews);
+    const cur = model.at(day);
+    const base = model.baselineAt(day);
+    tip.innerHTML = '<b>第 ' + day + ' 天</b>' +
+      '<span>当前方案 <em class="tip-cur">' + fmtPct(cur) + '</em></span>' +
+      '<span>不复习 <em class="tip-base">' + fmtPct(base) + '</em></span>';
+    tip.hidden = false;
+    const px = g.x(day);
+    const py = g.y(cur);
+    tip.style.left = clamp(px + 14, 8, Math.max(8, view.W - 160)) + 'px';
+    tip.style.top = clamp(py - 86, 8, Math.max(8, view.H - 96)) + 'px';
+  }
+
+  function setHint(text, tone) {
+    const el = $('#planHint');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('is-warn', 'is-ok');
+    if (tone === 'warn') el.classList.add('is-warn');
+    if (tone === 'ok') el.classList.add('is-ok');
+  }
+
+  function syncCurveUI() {
+    const model = computeModel(curveState.s0, curveState.reviews);
+    const gainPts = (model.d30 - model.baseline30) * 100;
+    setText('#kpiBaseline', fmtPct(model.baseline30));
+    setText('#kpiCurrent', fmtPct(model.d30));
+    setText('#kpiGain', gainPts < 0.05 ? '0.0 个点' : '+' + gainPts.toFixed(1) + ' 个点');
+    const range = $('#s0Range');
+    if (range) range.value = String(curveState.s0);
+    setText('#s0Value', curveState.s0.toFixed(1) + ' 天');
+    setText('#reviewCountLabel', '已安排 ' + curveState.reviews.length + ' 次');
+
+    const key = curveState.reviews.join(',');
+    $$('#presetRow .preset').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.dataset.key === key ? 'true' : 'false');
+    });
+
+    const chips = $('#reviewChips');
+    if (chips) {
+      if (!curveState.reviews.length) {
+        chips.innerHTML = '<span class="chips-empty">还没有安排复习——点图表或选上面的方案</span>';
+      } else {
+        chips.innerHTML = curveState.reviews.map(function (d, i) {
+          return '<span class="day-chip"><b>R' + (i + 1) + '</b>第 ' + d + ' 天' +
+            '<button type="button" data-day="' + d + '" aria-label="移除第 ' + d + ' 天的复习" title="移除">×</button></span>';
+        }).join('');
+      }
+    }
+
+    if (!curveState.reviews.length) {
+      setText('#curveSummary', '当前没有安排复习：30 天后只剩 ' + fmtPct(model.d30) + ' 的记忆。点一下图表，或选一个复习方案看看差别。');
+    } else {
+      setText('#curveSummary',
+        curveState.reviews.length + ' 次复习（第 ' + curveState.reviews.join('、') + ' 天）把 30 天后的保留率从 ' +
+        fmtPct(model.baseline30) + ' 提到 ' + fmtPct(model.d30) + '，提升 ' + gainPts.toFixed(1) +
+        ' 个百分点；30 天平均保留率 ' + fmtPct(model.avg) + '。');
+    }
+    const cv = $('#curveCanvas');
+    if (cv) cv.setAttribute('aria-label', '遗忘曲线图：30 天后当前方案保留率 ' + fmtPct(model.d30) + '，不复习 ' + fmtPct(model.baseline30) + '。');
+  }
+
+  function updateCurve(animate) {
+    syncCurveUI();
+    if (animate && !reducedMotion) {
+      animateDraw();
+    } else {
+      drawToken += 1;
+      view.progress = 1;
+      drawChart();
+      updateTooltip();
+    }
+  }
+
+  function addReview(day, silent) {
+    const d = Number(day);
+    if (!Number.isInteger(d) || d < 1 || d > HORIZON - 1) {
+      if (!silent) setHint('复习日请填 1–29 之间的整数（第 30 天就考试了）。', 'warn');
+      return false;
+    }
+    if (curveState.reviews.indexOf(d) !== -1) {
+      if (!silent) setHint('第 ' + d + ' 天已经在复习计划里了。', 'warn');
+      return false;
+    }
+    if (curveState.reviews.length >= MAX_REVIEWS) {
+      if (!silent) setHint('最多安排 ' + MAX_REVIEWS + ' 次复习——再多就挤占学新内容的时间了。', 'warn');
+      return false;
+    }
+    curveState.reviews.push(d);
+    curveState.reviews.sort(function (a, b) { return a - b; });
+    if (!silent) setHint('已把第 ' + d + ' 天加入复习计划：它离上一次复习越远，说明你越需要它。', 'ok');
+    updateCurve(true);
+    return true;
+  }
+
+  function removeReview(day) {
+    const d = Number(day);
+    const before = curveState.reviews.length;
+    curveState.reviews = curveState.reviews.filter(function (v) { return v !== d; });
+    if (curveState.reviews.length !== before) {
+      setHint('已移除第 ' + d + ' 天的复习。', 'ok');
+      updateCurve(true);
+    }
+  }
+
+  function bindCurve() {
+    const range = $('#s0Range');
+    if (range) {
+      range.addEventListener('input', function () {
+        curveState.s0 = clamp(Number(range.value) || 2, 1, 6);
+        drawToken += 1;
+        view.progress = 1;
+        syncCurveUI();
+        drawChart();
+        if (view.hover) updateTooltip();
+      });
+    }
+
+    $$('#presetRow .preset').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const days = btn.dataset.days ? btn.dataset.days.split(',').map(Number) : [];
+        curveState.reviews = days;
+        setHint(days.length ? '已套用「' + btn.textContent.replace('★', '').trim() + '」方案，你也可以继续点图表微调。' : '已清空复习计划：看看完全不复习时，记忆掉得有多快。', 'ok');
+        updateCurve(true);
+      });
+    });
+
+    const chips = $('#reviewChips');
+    if (chips) {
+      chips.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest('button[data-day]') : null;
+        if (btn) removeReview(btn.getAttribute('data-day'));
+      });
+    }
+
+    const addBtn = $('#addReviewBtn');
+    const dayInput = $('#reviewDayInput');
+    function handleAdd() {
+      if (!dayInput) return;
+      const val = Number(dayInput.value);
+      if (addReview(val, false)) dayInput.value = '';
+    }
+    if (addBtn) addBtn.addEventListener('click', handleAdd);
+    if (dayInput) {
+      dayInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); handleAdd(); }
+      });
+    }
+
+    const cv = $('#curveCanvas');
+    if (cv) {
+      cv.addEventListener('mousemove', function (e) {
+        const rect = cv.getBoundingClientRect();
+        if (!rect.width) return;
+        const gx = ((e.clientX - rect.left) * view.W) / rect.width;
+        const g = getGeo();
+        const t = ((gx - PAD.l) / g.plotW) * HORIZON;
+        view.hover = { day: clamp(Math.round(t), 0, HORIZON) };
+        drawChart();
+        updateTooltip();
+      });
+      cv.addEventListener('mouseleave', function () {
+        view.hover = null;
+        const tip = $('#chartTooltip');
+        if (tip) tip.hidden = true;
+        drawChart();
+      });
+      cv.addEventListener('click', function (e) {
+        const rect = cv.getBoundingClientRect();
+        if (!rect.width) return;
+        const gx = ((e.clientX - rect.left) * view.W) / rect.width;
+        const g = getGeo();
+        const t = ((gx - PAD.l) / g.plotW) * HORIZON;
+        addReview(Math.round(clamp(t, 0, HORIZON)), false);
+      });
+    }
+  }
+
+  /* ============================================================
+   * 4. 卡片闯关
+   * ============================================================ */
+  const session = {
+    queue: [], current: null, revealed: false, active: false,
+    total: 0, completed: 0, reviewed: 0, remembered: 0,
+    requeued: {}, mode: 'due'
+  };
+
+  function stageLabel(stage) { return STAGE_NAMES[clamp(Number(stage) || 0, 0, 5)]; }
+
+  function nextDueInfo() {
+    const today = todayKey();
+    const future = listCards().map(function (c) { return c.due; })
+      .filter(function (d) { return d > today; }).sort();
+    if (!future.length) return '所有卡片都已排好下一次复习。';
+    const first = future[0];
+    const count = future.filter(function (d) { return d === first; }).length;
+    const gap = diffDays(today, first);
+    return '下一批 ' + count + ' 张卡片将在 ' + gap + ' 天后（' + first + '）到期。';
+  }
+
+  function startSession(ids, mode) {
+    session.queue = ids.slice();
+    session.total = ids.length;
+    session.completed = 0;
+    session.reviewed = 0;
+    session.remembered = 0;
+    session.requeued = {};
+    session.mode = mode || 'due';
+    session.current = null;
+    session.revealed = false;
+    session.active = ids.length > 0;
+    nextCard();
+  }
+
+  function nextCard() {
+    session.current = session.queue.length ? session.queue[0] : null;
+    session.revealed = false;
+    if (!session.current) session.active = false;
+    renderCardsTab();
+  }
+
+  function toggleReveal() {
+    if (!session.current) return;
+    session.revealed = !session.revealed;
+    renderCardsTab();
+  }
+
+  function handleGrade(grade) {
+    if (!session.current || !session.revealed) return;
+    const id = session.current;
+    const card = state.cards[id];
+    if (!card) { session.queue.shift(); nextCard(); return; }
+    const today = todayKey();
+    session.queue.shift();
+    let toastText = '';
+    if (grade === 0) {
+      card.stage = 0;
+      card.due = today;
+      card.reps = 0;
+      card.lapses = (card.lapses || 0) + 1;
+      toastText = '没关系，已放回本轮队尾，稍后再见一次';
+    } else if (grade === 1) {
+      card.stage = 1;
+      card.due = addDays(today, 1);
+      card.reps = (card.reps || 0) + 1;
+      toastText = '已安排：明天再见';
+    } else {
+      card.stage = Math.min(5, (card.stage || 0) + 1);
+      card.due = addDays(today, INTERVALS[card.stage]);
+      card.reps = (card.reps || 0) + 1;
+      toastText = card.stage >= 3
+        ? '记得！这张进入「' + stageLabel(card.stage) + '」阶段，' + INTERVALS[card.stage] + ' 天后复习'
+        : '记得！下次复习在 ' + INTERVALS[card.stage] + ' 天后';
+    }
+    card.last = today;
+
+    const h = state.history[today] || (state.history[today] = { reviewed: 0, ok: 0 });
+    h.reviewed += 1;
+    if (grade > 0) {
+      h.ok += 1;
+      session.remembered += 1;
+    }
+    session.reviewed += 1;
+
+    if (grade === 0 && !session.requeued[id]) {
+      session.requeued[id] = true;
+      session.queue.push(id);
+    } else {
+      session.completed += 1;
+    }
+
+    saveState();
+    showToast(toastText);
+    const wasLast = session.queue.length === 0;
+    nextCard();
+    if (wasLast && session.total > 0) showToast('本轮完成！去「学习报告」看看今天的记录吧');
+    renderHeader();
+    renderReport();
+  }
+
+  function renderCardsTab() {
+    const due = dueCards();
+    const dueText = $('#dueCountText');
+    if (dueText) dueText.textContent = '今日待复习 ' + due.length + ' 张 · 卡片库共 ' + state.order.length + ' 张';
+
+    const flashcard = $('#flashcard');
+    const deckEmpty = $('#deckEmpty');
+    const ratingRow = $('#ratingRow');
+    if (!flashcard || !deckEmpty || !ratingRow) return;
+
+    const hasCurrent = !!session.current;
+    flashcard.hidden = !hasCurrent;
+    deckEmpty.hidden = hasCurrent;
+    ratingRow.hidden = !hasCurrent;
+
+    const pct = session.total ? Math.round((session.completed / session.total) * 100) : 100;
+    const progressBar = $('#progressBar');
+    if (progressBar) progressBar.setAttribute('aria-valuenow', String(clamp(pct, 0, 100)));
+    const fill = $('#progressFill');
+    if (fill) fill.style.width = clamp(pct, 0, 100) + '%';
+
+    if (hasCurrent) {
+      const card = state.cards[session.current];
+      flashcard.classList.toggle('flipped', session.revealed);
+      flashcard.setAttribute('aria-label', session.revealed ? '卡片背面：参考答案，点击翻回问题' : '卡片正面：问题，点击翻面');
+      setText('#cardTag', card.tag);
+      setText('#cardIndex', '第 ' + Math.min(session.completed + 1, session.total) + ' / ' + session.total + ' 张');
+      setText('#cardStage', stageLabel(card.stage));
+      setText('#cardFront', card.front);
+      setText('#cardBack', card.back);
+      setText('#flipHint', session.revealed ? '点击卡片 / 按空格翻回问题' : '点击卡片 / 按空格翻面');
+      $$('.grade', ratingRow).forEach(function (btn) { btn.disabled = !session.revealed; });
+      const nextStage = Math.min(5, (card.stage || 0) + 1);
+      setText('#nextAgain', '本轮稍后再练');
+      setText('#nextHard', '明天再见');
+      setText('#nextGood', INTERVALS[nextStage] + ' 天后');
+      setText('#progressText', session.completed + ' / ' + session.total);
+      setText('#progressNote', session.mode === 'free'
+        ? '自由练习模式：按同样的规则评分，但不会影响原本到期的卡片。'
+        : '完成本轮后，到期的卡片会自动出现在下一天。');
+    } else {
+      setText('#progressText', session.total ? session.completed + ' / ' + session.total : '0 / 0');
+      const freeBtn = $('#btnFreeDrill');
+      if (session.total === 0) {
+        setText('#emptyTitle', '今天没有到期的卡片');
+        setText('#emptySub', '所有卡片都还没到复习时间。趁热打铁，也可以自由练习，或添加自己的卡片。');
+        setText('#emptyNext', nextDueInfo());
+        if (freeBtn) freeBtn.textContent = '自由练习全部卡片';
+      } else {
+        setText('#emptyTitle', due.length ? '本轮完成，还有 ' + due.length + ' 张待复习' : '今日复习已清空');
+        setText('#emptySub', '本轮完成 ' + session.completed + ' / ' + session.total + ' 张，作答 ' + session.reviewed + ' 次，其中记得 ' + session.remembered + ' 次。');
+        setText('#emptyNext', due.length ? '有些卡片还没记牢，趁热再来一轮。' : nextDueInfo());
+        if (freeBtn) freeBtn.textContent = due.length ? '再练一轮待复习卡片' : '自由练习全部卡片';
+      }
+      setText('#progressNote', '完成本轮后，到期的卡片会自动出现在下一天。');
+    }
+  }
+
+  function bindCards() {
+    const flashcard = $('#flashcard');
+    if (flashcard) flashcard.addEventListener('click', toggleReveal);
+
+    const ratingRow = $('#ratingRow');
+    if (ratingRow) {
+      ratingRow.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest('button[data-grade]') : null;
+        if (!btn || btn.disabled) return;
+        handleGrade(Number(btn.getAttribute('data-grade')));
+      });
+    }
+
+    const freeBtn = $('#btnFreeDrill');
+    if (freeBtn) {
+      freeBtn.addEventListener('click', function () {
+        const due = dueCards();
+        if (due.length) {
+          startSession(due.map(function (c) { return c.id; }), 'due');
+          showToast('再来一轮：先处理今天还没记牢的卡片');
+        } else {
+          startSession(listCards().map(function (c) { return c.id; }), 'free');
+          showToast('自由练习开始：不影响原本的复习计划');
+        }
+        renderCardsTab();
+      });
+    }
+    const goReport = $('#btnGoReport');
+    if (goReport) goReport.addEventListener('click', function () { switchTab('report'); });
+
+    const form = $('#addCardForm');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const frontEl = $('#newFront');
+        const backEl = $('#newBack');
+        const tagEl = $('#newTag');
+        const hint = $('#addCardHint');
+        const front = frontEl ? frontEl.value.trim() : '';
+        const back = backEl ? backEl.value.trim() : '';
+        const tag = ((tagEl && tagEl.value.trim()) || '自建').slice(0, 8);
+        function setFormHint(text, tone) {
+          if (!hint) return;
+          hint.textContent = text;
+          hint.classList.remove('is-err', 'is-ok');
+          if (tone) hint.classList.add(tone === 'err' ? 'is-err' : 'is-ok');
+        }
+        if (front.length < 2 || back.length < 1) {
+          setFormHint('正面至少写 2 个字，背面不能为空。', 'err');
+          return;
+        }
+        const id = 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');
+        state.cards[id] = { id: id, tag: tag, front: front, back: back, stage: 0, due: todayKey(), reps: 0, lapses: 0, last: null, custom: true };
+        state.order.push(id);
+        if (session.current) {
+          session.queue.push(id);
+          session.total += 1;
+        } else {
+          saveState();
+          renderHeader();
+          renderReport();
+          startSession(dueCards().map(function (c) { return c.id; }), 'due');
+        }
+        saveState();
+        if (form.reset) form.reset();
+        setFormHint('已加入卡片库（' + state.order.length + ' 张），并排进今日队列。', 'ok');
+        renderCardsTab();
+        renderHeader();
+        renderReport();
+        showToast('新卡片已加入今日队列');
+      });
+    }
+  }
+
+  /* ============================================================
+   * 5. 学习报告
+   * ============================================================ */
+  function checkMastered(card) { return (card.stage || 0) >= 3; }
+
+  function renderReport() {
+    if (!state) return;
+    const cards = listCards();
+    const today = todayKey();
+    const history = state.history || {};
+    const totalReviews = Object.keys(history).reduce(function (n, k) { return n + (Number(history[k].reviewed) || 0); }, 0);
+    const mastered = cards.filter(checkMastered).length;
+    const todayRec = history[today] || { reviewed: 0, ok: 0 };
+
+    setText('#repStreak', computeStreak(history));
+    setText('#repTotal', totalReviews);
+    setText('#repMastered', mastered);
+    setText('#repToday', todayRec.reviewed || 0);
+
+    // 最近 7 天复习量
+    const week = [];
+    for (let i = 6; i >= 0; i--) week.push(addDays(today, -i));
+    const values = week.map(function (k) { return Number((history[k] && history[k].reviewed) || 0); });
+    const maxVal = Math.max.apply(null, [1].concat(values));
+    const weekChart = $('#weekChart');
+    if (weekChart) {
+      weekChart.innerHTML = week.map(function (k, i) {
+        const d = parseKey(k);
+        const weekday = '日一二三四五六'.charAt(d.getDay());
+        const h = values[i] ? Math.max(8, Math.round((values[i] / maxVal) * 100)) : 0;
+        const isToday = k === today;
+        return '<div class="bar-col' + (isToday ? ' is-today' : '') + '" aria-label="' + k + ' 复习 ' + values[i] + ' 次">' +
+          '<span class="bar-val">' + (values[i] || '') + '</span>' +
+          '<div class="bar-track"><div class="bar-fill" style="height:' + h + '%"></div></div>' +
+          '<span class="bar-day">' + weekday + '<br>' + (d.getMonth() + 1) + '/' + d.getDate() + '</span>' +
+          '</div>';
+      }).join('');
+    }
+    const weekNote = $('#weekNote');
+    if (weekNote) {
+      weekNote.textContent = totalReviews
+        ? '最近 7 天共复习 ' + values.reduce(function (a, b) { return a + b; }, 0) + ' 次；柱子越高，说明当天完成的卡片越多。'
+        : '还没有复习记录：去「卡片闯关」完成第一轮，这里就会出现柱子。';
+    }
+
+    // 记忆阶梯
+    const counts = [0, 0, 0, 0, 0, 0];
+    cards.forEach(function (c) { counts[clamp(c.stage || 0, 0, 5)] += 1; });
+    const ladder = $('#stageLadder');
+    if (ladder) {
+      const maxCount = Math.max.apply(null, [1].concat(counts));
+      ladder.innerHTML = counts.map(function (n, stage) {
+        const width = n ? Math.max(6, Math.round((n / maxCount) * 100)) : 0;
+        const name = stage === 0 ? '新卡' : INTERVALS[stage] + ' 天';
+        return '<div class="ladder-row"><span class="ladder-name">' + name + '</span>' +
+          '<div class="ladder-track"><div class="ladder-bar" style="width:' + width + '%"></div></div>' +
+          '<span class="ladder-count">' + n + '</span></div>';
+      }).join('');
+    }
+
+    // 全部卡片
+    const tbody = $('#cardTableBody');
+    if (tbody) {
+      tbody.innerHTML = cards.map(function (c) {
+        const front = c.front.length > 26 ? c.front.slice(0, 26) + '…' : c.front;
+        const mastered = checkMastered(c);
+        const statusClass = mastered ? 'is-mastered' : (c.stage >= 1 ? 'is-learning' : '');
+        const statusText = mastered ? '已掌握' : (c.stage >= 1 ? '巩固中' : '新卡');
+        return '<tr>' +
+          '<td class="cell-front" title="' + escapeHtml(c.front) + '">' + escapeHtml(front) + '</td>' +
+          '<td>' + escapeHtml(c.tag) + '</td>' +
+          '<td class="mono">' + stageLabel(c.stage) + '</td>' +
+          '<td class="mono">' + escapeHtml(c.due) + '</td>' +
+          '<td><span class="status-pill ' + statusClass + '">' + statusText + '</span></td>' +
+          '</tr>';
+      }).join('');
+    }
+  }
+
+  let resetArmed = false;
+  let resetTimer = null;
+
+  function resetAll() {
+    state = createInitialState();
+    saveState();
+    session.queue = [];
+    session.current = null;
+    renderHeader();
+    startSession(dueCards().map(function (c) { return c.id; }), 'due');
+    renderReport();
+    setText('#resetHint', '已清空，回到初始的 16 张卡片。');
+    showToast('已清空学习数据，回到初始状态');
+  }
+
+  function exportData() {
+    try {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'memory-lab-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast('已导出学习数据（JSON）');
+    } catch (e) {
+      showToast('当前环境不支持导出，请直接复制 localStorage 中的数据');
+    }
+  }
+
+  function bindReport() {
+    const exportBtn = $('#exportBtn');
+    if (exportBtn) exportBtn.addEventListener('click', exportData);
+    const resetBtn = $('#resetBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        if (!resetArmed) {
+          resetArmed = true;
+          resetBtn.classList.add('armed');
+          resetBtn.textContent = '再点一次，确认清空';
+          setText('#resetHint', '会清空所有卡片进度与打卡记录，且无法恢复。');
+          resetTimer = window.setTimeout(function () {
+            resetArmed = false;
+            resetBtn.classList.remove('armed');
+            resetBtn.textContent = '清空所有学习数据';
+            setText('#resetHint', '');
+          }, 4000);
+          return;
+        }
+        if (resetTimer) window.clearTimeout(resetTimer);
+        resetArmed = false;
+        resetBtn.classList.remove('armed');
+        resetBtn.textContent = '清空所有学习数据';
+        resetAll();
+      });
+    }
+  }
+
+  /* ============================================================
+   * 6. 标签页、键盘、提示、启动
+   * ============================================================ */
+  let activeTab = 'curve';
+  let toastTimer = null;
+
+  function showToast(text) {
+    const toast = $('#toast');
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add('show');
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.classList.remove('show'); }, 2400);
+  }
+
+  function renderHeader() {
+    if (!state) return;
+    const cards = listCards();
+    const today = todayKey();
+    setText('#hdrStreak', computeStreak(state.history || {}));
+    setText('#hdrMastered', cards.filter(checkMastered).length);
+    setText('#hdrDue', cards.filter(function (c) { return c.due <= today; }).length);
+  }
+
+  function switchTab(name, focusTab) {
+    activeTab = name;
+    $$('#tabList .tab').forEach(function (btn) {
+      const on = btn.dataset.tab === name;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+      if (on && focusTab) btn.focus();
+    });
+    const panels = { curve: 'panel-curve', cards: 'panel-cards', report: 'panel-report' };
+    Object.keys(panels).forEach(function (key) {
+      const panel = document.getElementById(panels[key]);
+      if (panel) panel.hidden = key !== name;
+    });
+    if (name === 'curve') {
+      resizeCanvas();
+      animateDraw();
+    } else if (name === 'cards') {
+      renderCardsTab();
+    } else if (name === 'report') {
+      renderReport();
+    }
+  }
+
+  function bindTabs() {
+    const tabList = $('#tabList');
+    if (!tabList) return;
+    tabList.addEventListener('click', function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest('.tab') : null;
+      if (btn) switchTab(btn.dataset.tab, false);
+    });
+    tabList.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const tabs = $$('.tab', tabList);
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx === -1) return;
+      e.preventDefault();
+      const next = tabs[(idx + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      switchTab(next.dataset.tab, true);
+    });
+  }
+
+  function bindKeyboard() {
+    document.addEventListener('keydown', function (e) {
+      if (activeTab !== 'cards') return;
+      const target = e.target;
+      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (typing) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const onControl = target && target.closest && target.closest('button, summary, a');
+      if (onControl && (e.key === ' ' || e.key === 'Enter')) return;
+      if (!session.current) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        toggleReveal();
+        return;
+      }
+      if (session.revealed && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        e.preventDefault();
+        handleGrade(Number(e.key) - 1);
+      }
+    });
+  }
+
+  function init() {
+    state = loadState();
+    bindTabs();
+    bindCurve();
+    bindCards();
+    bindReport();
+    bindKeyboard();
+    resizeCanvas();
+    renderHeader();
+    startSession(dueCards().map(function (c) { return c.id; }), 'due');
+    renderReport();
+    syncCurveUI();
+    view.progress = 1;
+    drawChart();
+    animateDraw();
+    window.addEventListener('resize', function () {
+      if (activeTab === 'curve') {
+        resizeCanvas();
+        drawChart();
+      }
+    });
+  }
+
+  // 控制台 / 教学演示可用的小接口
+  window.MemoryLab = {
+    version: '1.0',
+    getState: function () { return JSON.parse(JSON.stringify(state)); },
+    getCurve: function () {
+      const m = computeModel(curveState.s0, curveState.reviews);
+      return { s0: curveState.s0, reviews: curveState.reviews.slice(), d30: m.d30, baseline30: m.baseline30, avg: m.avg };
+    },
+    reset: resetAll
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
