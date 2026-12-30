@@ -408,6 +408,15 @@ h3 {
 }
 .kpi-main .kpi-num { color: var(--red-ink); }
 .kpi-gain { color: var(--green); }
+.kpi-num { white-space: nowrap; }
+.kpi-num .unit {
+  font-family: var(--font-body);
+  font-size: .5em;
+  font-weight: 600;
+  letter-spacing: .02em;
+  margin-left: 1px;
+  white-space: nowrap;
+}
 .curve-summary {
   margin: 14px 0 0;
   font-size: 14px;
@@ -1615,7 +1624,12 @@ input[type="range"] {
     const gainPts = (model.d30 - model.baseline30) * 100;
     setText('#kpiBaseline', fmtPct(model.baseline30));
     setText('#kpiCurrent', fmtPct(model.d30));
-    setText('#kpiGain', gainPts < 0.05 ? '0.0 个点' : '+' + gainPts.toFixed(1) + ' 个点');
+    const gainEl = $('#kpiGain');
+    if (gainEl) {
+      gainEl.innerHTML = gainPts < 0.05
+        ? '0.0<span class="unit"> 个点</span>'
+        : '+' + gainPts.toFixed(1) + '<span class="unit"> 个点</span>';
+    }
     const range = $('#s0Range');
     if (range) range.value = String(curveState.s0);
     setText('#s0Value', curveState.s0.toFixed(1) + ' 天');
